@@ -341,6 +341,9 @@ func parseConfig(path, engine string) (map[string]string, parsedPaths, error) {
 // Keep observations made before a read failure, but return the error so they
 // cannot be mistaken for a complete configuration inspection.
 func parseConfigReader(reader io.Reader, path, engine string) (map[string]string, parsedPaths, error) {
+	if engine == "mongodb" {
+		return parseMongoConfig(reader, path)
+	}
 	settings := make(map[string]string)
 	paths := parsedPaths{}
 	base := filepath.Dir(path)

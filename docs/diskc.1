@@ -187,6 +187,14 @@ are present, including zeros. Scope describes the initial traversal, before
 candidate selection and growth sampling; regular_files can exceed the number
 of reported or sampled files.
 .SH DATABASE DISCOVERY VISIBILITY
+For MongoDB's common indented YAML mappings, storage.dbPath supplies a data
+directory and systemLog.path supplies a log path. Relevant settings retain
+their qualified names in text and JSON. Only data paths enter database
+filesystem scans; log paths are listed as investigation leads.
+MongoDB parsing is limited to simple block mappings and scalar values;
+flow mappings, sequences, aliases, and configuration expansion are not
+resolved. Verify the running service's configuration when it uses these forms.
+.PP
 If a discovered configuration cannot be opened or read to completion, text and
 that database instance's JSON warnings include the configuration path and
 failure reason. Settings and paths read before the failure remain available,
