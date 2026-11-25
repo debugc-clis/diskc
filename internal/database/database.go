@@ -344,6 +344,9 @@ func parseConfigReader(reader io.Reader, path, engine string) (map[string]string
 	if engine == "mongodb" {
 		return parseMongoConfig(reader, path)
 	}
+	if engine == "postgresql" {
+		return parsePostgresConfig(reader, path)
+	}
 	settings := make(map[string]string)
 	paths := parsedPaths{}
 	base := filepath.Dir(path)

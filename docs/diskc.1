@@ -187,6 +187,16 @@ are present, including zeros. Scope describes the initial traversal, before
 candidate selection and growth sampling; regular_files can exceed the number
 of reported or sampled files.
 .SH DATABASE DISCOVERY VISIBILITY
+PostgreSQL single-quoted configuration values preserve literal # characters
+and spaces and decode doubled single quotes and backslash escapes.
+A # outside the quoted value starts a comment. For example,
+data_directory = '/srv/pg#blue' # cluster data
+identifies /srv/pg#blue. Malformed or unsupported assignments are skipped
+rather than turned into guessed paths. Discovered paths are configuration
+observations, not proof of the running service's effective data directory:
+included files and service command-line overrides are not resolved.
+Verify the service's configuration before acting on these leads.
+.PP
 For MongoDB's common indented YAML mappings, storage.dbPath supplies a data
 directory and systemLog.path supplies a log path. Relevant settings retain
 their qualified names in text and JSON. Only data paths enter database
