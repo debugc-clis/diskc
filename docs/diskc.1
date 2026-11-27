@@ -197,6 +197,19 @@ observations, not proof of the running service's effective data directory:
 included files and service command-line overrides are not resolved.
 Verify the service's configuration before acting on these leads.
 .PP
+Redis single-value directives preserve literal # characters in quoted and
+unquoted tokens and decode Redis single- and double-quote escapes.
+For example, dir "/srv/redis#blue data" identifies /srv/redis#blue data.
+Only full-line # comments are ignored; extra trailing tokens are not inline
+comments. Malformed or unsupported multi-value lines are skipped without
+guessing paths. The dir directive supplies data roots; logfile paths containing
+/ remain log investigation leads and are not scanned.
+Empty values do not become scan roots. Relative paths retain diskc's
+configuration-directory resolution heuristic; Redis's working directory,
+included files, and runtime or service overrides are not resolved.
+Verify absolute paths and the running service's configuration before acting
+on these observations.
+.PP
 For MongoDB's common indented YAML mappings, storage.dbPath supplies a data
 directory and systemLog.path supplies a log path. Relevant settings retain
 their qualified names in text and JSON. Only data paths enter database

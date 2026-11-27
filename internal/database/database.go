@@ -347,6 +347,9 @@ func parseConfigReader(reader io.Reader, path, engine string) (map[string]string
 	if engine == "postgresql" {
 		return parsePostgresConfig(reader, path)
 	}
+	if engine == "redis" {
+		return parseRedisConfig(reader, path)
+	}
 	settings := make(map[string]string)
 	paths := parsedPaths{}
 	base := filepath.Dir(path)
@@ -376,13 +379,6 @@ func parseConfigReader(reader io.Reader, path, engine string) (map[string]string
 }
 
 func setting(line, engine string) (string, string, bool) {
-	if engine == "redis" {
-		fields := strings.Fields(line)
-		if len(fields) >= 2 {
-			return fields[0], strings.Join(fields[1:], " "), true
-		}
-		return "", "", false
-	}
 	if engine == "clickhouse" && strings.HasPrefix(line, "<") {
 		start := strings.Index(line, ">")
 		end := strings.LastIndex(line, "</")
