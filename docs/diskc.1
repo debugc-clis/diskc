@@ -197,6 +197,27 @@ observations, not proof of the running service's effective data directory:
 included files and service command-line overrides are not resolved.
 Verify the service's configuration before acting on these leads.
 .PP
+MySQL/MariaDB option-file discovery reads scalar name=value assignments in
+common server groups [mysqld], [server], [mariadb], [mariadbd], and
+[client-server].
+Single- and double-quoted values preserve literal # characters and spaces.
+Supported option-file backslash escapes are decoded; unknown escapes retain
+the backslash. For example, datadir="/srv/mysql#blue data" # cluster data
+under [mysqld] identifies /srv/mysql#blue data. A # outside quotes starts a
+comment; leading semicolon comments are also ignored. Option-name hyphens
+normalize to underscores, while case is preserved. Only datadir supplies data
+roots; recognized log-path options such as log_error and slow_query_log_file
+with / remain unscanned log leads.
+.PP
+Assignments before a group, client and other unsupported groups (including
+version-specific and suffixed groups), malformed or unsupported values, and
+empty paths do not become scan roots. These are configuration observations:
+the running engine's applicable groups, included files, option prefixes,
+precedence, and service or runtime overrides are not resolved. Relative paths
+retain diskc's configuration-directory heuristic and may differ from the
+service's actual paths. Verify absolute paths and the running service's
+configuration before acting on these leads.
+.PP
 Redis single-value directives preserve literal # characters in quoted and
 unquoted tokens and decode Redis single- and double-quote escapes.
 For example, dir "/srv/redis#blue data" identifies /srv/redis#blue data.
