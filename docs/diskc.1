@@ -231,6 +231,27 @@ included files, and runtime or service overrides are not resolved.
 Verify absolute paths and the running service's configuration before acting
 on these observations.
 .PP
+ClickHouse XML discovery follows element structure under a clickhouse
+or legacy yandex root. Only its direct path element supplies a configured
+data root; logger.log and logger.errorlog with / remain unscanned log leads.
+Scalar values preserve literal # and internal spaces, decode XML entities,
+and support CDATA and multiline content with surrounding whitespace trimmed.
+For example, <path>/srv/ch#blue &amp; green/</path> identifies
+/srv/ch#blue & green. Settings retain qualified names such as logger.log in
+text and JSON.
+.PP
+Empty values remain visible in settings but do not supply paths.
+Nested/mixed values, namespaced elements, and elements with attributes
+(including their subtrees) do not supply observations. Arbitrary
+nested path elements, including custom disk definitions, do not become scan
+roots. Includes, config.d merges, substitutions, YAML configuration, and
+effective service overrides are not resolved. Relative paths retain the
+configuration-directory heuristic and may differ from the service's working
+directory and actual paths. XML, read, or parser-limit failures retain
+completed observations and appear in the instance's warnings; these
+observations do not validate a usable server configuration. Verify the
+running service's absolute paths before acting on them.
+.PP
 For MongoDB's common indented YAML mappings, storage.dbPath supplies a data
 directory and systemLog.path supplies a log path. Relevant settings retain
 their qualified names in text and JSON. Only data paths enter database

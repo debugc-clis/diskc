@@ -353,6 +353,9 @@ func parseConfigReader(reader io.Reader, path, engine string) (map[string]string
 	if engine == "mysql" {
 		return parseMySQLConfig(reader, path)
 	}
+	if engine == "clickhouse" {
+		return parseClickHouseConfig(reader, path)
+	}
 	settings := make(map[string]string)
 	paths := parsedPaths{}
 	base := filepath.Dir(path)
