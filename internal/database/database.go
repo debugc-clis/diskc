@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -284,7 +283,10 @@ func formatBytes(value uint64) string {
 }
 
 func Discover() []Instance {
-	return discoverInstances(definitions, processTable(), parseConfig)
+	processes, warnings := processTable()
+	return discoverInstancesWithProcessWarnings(definitions, processes, warnings, parseConfig, os.Stat, func(patterns []string) ([]string, []string) {
+		return configurationMatches(patterns, os.Stat, os.ReadDir)
+	})
 }
 
 func discoverInstances(definitions []definition, processes map[string][]Process, parse func(string, string) (map[string]string, parsedPaths, error)) []Instance {
@@ -298,9 +300,16 @@ func discoverInstancesWithStat(definitions []definition, processes map[string][]
 }
 
 func discoverInstancesWithSearch(definitions []definition, processes map[string][]Process, parse func(string, string) (map[string]string, parsedPaths, error), stat func(string) (os.FileInfo, error), search func([]string) ([]string, []string)) []Instance {
+	return discoverInstancesWithProcessWarnings(definitions, processes, nil, parse, stat, search)
+}
+
+func discoverInstancesWithProcessWarnings(definitions []definition, processes map[string][]Process, processWarnings []string, parse func(string, string) (map[string]string, parsedPaths, error), stat func(string) (os.FileInfo, error), search func([]string) ([]string, []string)) []Instance {
 	instances := make([]Instance, 0)
 	for _, definition := range definitions {
 		configs, warnings := search(definition.ConfigGlobs)
+		// Keep each engine's warnings independent, including callbacks that
+		// reuse a result slice across configuration searches.
+		warnings = append(append([]string(nil), processWarnings...), warnings...)
 		settings := make(map[string]string)
 		dataPaths := append([]string(nil), definition.DataPaths...)
 		logs := make([]string, 0)
@@ -415,31 +424,6 @@ func isInteresting(engine, key string) bool {
 	return engine == "postgresql" && key == "shared_buffers"
 }
 
-func processTable() map[string][]Process {
-	result := make(map[string][]Process)
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return result
-	}
-	names := map[string][]string{"postgresql": {"postgres", "postmaster"}, "mysql": {"mysqld", "mariadbd"}, "redis": {"redis-server"}, "clickhouse": {"clickhouse-server"}, "mongodb": {"mongod"}}
-	for _, entry := range entries {
-		pid, err := strconv.Atoi(entry.Name())
-		if err != nil || !entry.IsDir() {
-			continue
-		}
-		name := strings.TrimSpace(read(filepath.Join("/proc", entry.Name(), "comm")))
-		for engine, candidates := range names {
-			for _, candidate := range candidates {
-				if name == candidate {
-					exe, _ := os.Readlink(filepath.Join("/proc", entry.Name(), "exe"))
-					result[engine] = append(result[engine], Process{PID: pid, Process: name, Exe: exe})
-				}
-			}
-		}
-	}
-	return result
-}
-
 // Only confirmed paths can enter later filesystem scans.
 func confirmedPaths(paths []string, role string, stat func(string) (os.FileInfo, error)) ([]string, []string) {
 	seen := make(map[string]bool)
@@ -477,12 +461,4 @@ func unique(values []string) []string {
 	}
 	sort.Strings(result)
 	return result
-}
-
-func read(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return string(data)
 }

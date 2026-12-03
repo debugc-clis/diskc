@@ -291,11 +291,25 @@ still contribute results. Only metadata-confirmed configurations enter configs
 and parsing. A search failure alone uses the same warning-only candidate
 output described above, without capacity measurements or file rankings.
 .PP
+Linux database process discovery reports unreadable /proc and non-transient
+failures reading process names or matched executable links in each supported
+engine's instance-level warnings. Bounded unavailable or partial warnings
+retain the failure reason and a next step to verify process visibility as the
+affected service user. Visible processes, configurations, and paths remain
+available. A matching process name and PID are retained even if its executable
+link cannot be read. Normal process disappearance is quiet.
+.PP
+A visibility failure alone uses the warning-only Database candidate output
+described above for each supported engine, without claiming an installation
+or adding scan roots. These discovery warnings are separate from filesystem
+writer-attribution warnings. macOS skips Linux process discovery.
+.PP
 Missing optional configurations, search directories, and data/log paths are
 quiet during discovery. Configuration parsing is best-effort; it does not
 validate database syntax or expand included configuration files. Discovery
-checks only built-in patterns and conventional paths; custom locations and
-hidden processes can still be missed without a warning. No warnings or an
+checks only built-in patterns, conventional paths, and recognized process
+names. Custom locations and processes hidden entirely by /proc policy or
+using other names can still be missed without a warning. No warnings or an
 empty result does not establish that no database is present.
 .SH DOCKER CONFIGURATION VISIBILITY
 If a checked daemon.json cannot be read or parsed, text and top-level JSON
