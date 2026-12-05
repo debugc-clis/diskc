@@ -64,14 +64,31 @@ func processTableForOS(goos, root string, readDir func(string) ([]os.DirEntry, e
 		}
 		name := strings.TrimSpace(string(data))
 		engine, ok := names[name]
-		if !ok {
+		// Linux comm normally contains at most 15 visible bytes. Do not
+		// broaden this to generic clickhouse: that binary also runs clients
+		// and other tools. The exact truncated server name needs executable
+		// corroboration before it can supply a process observation.
+		truncatedClickHouse := name == "clickhouse-serv"
+		if !ok && !truncatedClickHouse {
 			continue
 		}
 		exePath := filepath.Join(root, entry.Name(), "exe")
 		exe, err := readlink(exePath)
 		if err != nil {
 			recordFailure(&exeFailures, exePath, err)
+			if truncatedClickHouse {
+				continue
+			}
 			exe = ""
+		}
+		if truncatedClickHouse {
+			// A deleted executable's proc link has one kernel-added suffix.
+			// Keep the original target in the report as observed evidence.
+			base := filepath.Base(strings.TrimSuffix(exe, " (deleted)"))
+			if base != "clickhouse" && base != "clickhouse-server" {
+				continue
+			}
+			engine = "clickhouse"
 		}
 		result[engine] = append(result[engine], Process{PID: pid, Process: name, Exe: exe})
 	}

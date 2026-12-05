@@ -296,13 +296,26 @@ failures reading process names or matched executable links in each supported
 engine's instance-level warnings. Bounded unavailable or partial warnings
 retain the failure reason and a next step to verify process visibility as the
 affected service user. Visible processes, configurations, and paths remain
-available. A matching process name and PID are retained even if its executable
-link cannot be read. Normal process disappearance is quiet.
+available. An existing exact-name match and PID are retained even if its
+executable link cannot be read. Normal process disappearance is quiet.
 .PP
 A visibility failure alone uses the warning-only Database candidate output
 described above for each supported engine, without claiming an installation
 or adding scan roots. These discovery warnings are separate from filesystem
 writer-attribution warnings. macOS skips Linux process discovery.
+.PP
+Linux can truncate clickhouse-server to the 15-character process name
+clickhouse-serv. That exact truncated name is recognized only when its
+readable executable link has basename clickhouse or clickhouse-server,
+including a kernel \(dq (deleted)\(dq suffix after an executable replacement.
+Reports preserve the observed process name and executable path. An unreadable
+link leaves this candidate unconfirmed and uses the process-visibility
+warnings above for non-transient errors. Generic clickhouse, client names,
+and other prefixes are not added as server matches.
+.PP
+This is a process investigation lead: command-line mode and effective service
+configuration are not inspected. A process match alone adds no data directory
+or filesystem scan. Verify the PID and service before acting.
 .PP
 Missing optional configurations, search directories, and data/log paths are
 quiet during discovery. Configuration parsing is best-effort; it does not
