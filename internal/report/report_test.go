@@ -86,6 +86,45 @@ func TestPrintIncludesGrowthAndDiagnostics(t *testing.T) {
 	}
 }
 
+func TestReadOnlyDiagnosticInTextAndJSON(t *testing.T) {
+	for _, mode := range []string{"", "light"} {
+		t.Run("mode="+mode, func(t *testing.T) {
+			finding := health.Finding{Severity: "critical", Kind: "read-only-mount", Message: "/data\nblue is mounted read-only (ext4)"}
+			data := Data{
+				Mode:       mode,
+				Filesystem: disk.Filesystem{Path: "/data\nblue", TotalBytes: 1000, AvailableBytes: 900, FreeBytes: 900, PressurePercent: 10},
+				Findings:   []health.Finding{finding},
+			}
+			var output bytes.Buffer
+			if err := Print(&output, data, false); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"Disk pressure: OK", "System diagnostics", `[critical] /data\nblue is mounted read-only (ext4)`} {
+				if !strings.Contains(output.String(), want) {
+					t.Fatalf("missing %q in text: %s", want, output.String())
+				}
+			}
+			if strings.Contains(output.String(), finding.Message) {
+				t.Fatalf("unescaped mount path in text: %q", output.String())
+			}
+			output.Reset()
+			if err := Print(&output, data, true); err != nil {
+				t.Fatal(err)
+			}
+			var decoded Data
+			if err := json.Unmarshal(output.Bytes(), &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if decoded.Mode != mode || len(decoded.Findings) != 1 || decoded.Findings[0] != finding || decoded.Filesystem.AvailableBytes != 900 {
+				t.Fatalf("diagnostic or capacity evidence lost in JSON: %s", output.String())
+			}
+			if !strings.Contains(output.String(), `"diagnostics"`) {
+				t.Fatalf("missing diagnostics field: %s", output.String())
+			}
+		})
+	}
+}
+
 func TestNetGrowthOutputAndJSON(t *testing.T) {
 	data := Data{Filesystem: disk.Filesystem{Path: "/", AvailableBytes: 1000, GrowthBytesPerSecond: -100}, Growing: []disk.File{{Path: "/growing", Growth: 200}}}
 	var output bytes.Buffer

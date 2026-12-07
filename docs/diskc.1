@@ -157,6 +157,18 @@ to narrow the investigation, for example
 diskc light /var/lib/docker/overlay2 --depth 4.
 A large subtree can still exceed the tracker. Rows without the estimate marker
 remain subject to the scan-scope limits below.
+.SH LINUX READ-ONLY MOUNTS
+Normal and light reports include a critical read-only-mount diagnostic when
+the selected mount's per-mount or filesystem superblock options contain the
+exact ro option. The check uses the longest matching mount path in
+/proc/self/mountinfo. The errors=remount-ro option alone is not a current
+read-only state.
+.PP
+A read-only mount can still have available space; review system diagnostics
+alongside the capacity summary. JSON includes severity: "critical" and
+kind: "read-only-mount" in diagnostics. Verify the mount state in the affected
+service's mount namespace and review kernel and service errors before planning
+remediation. This observation does not establish why the mount is read-only.
 .SH SCAN SCOPE
 Every successful normal, light, database, Docker, and macOS system scan reports
 the resolved root, selected maximum directory depth, unique regular files

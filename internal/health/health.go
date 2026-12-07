@@ -139,7 +139,7 @@ func mountFindingsFrom(reader io.Reader, root string) []Finding {
 		return nil
 	}
 	bestPath := ""
-	bestOptions := ""
+	bestReadOnly := false
 	bestType := ""
 	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
@@ -159,13 +159,16 @@ func mountFindingsFrom(reader io.Reader, root string) []Finding {
 		if len(path) <= len(bestPath) {
 			continue
 		}
-		bestPath, bestOptions, bestType = path, pre[5], post[0]
+		bestPath, bestType = path, post[0]
+		// Per-mount and superblock flags independently prevent writes. A
+		// filesystem remounted read-only can retain rw in its mount options.
+		bestReadOnly = hasOption(pre[5], "ro") || len(post) > 2 && hasOption(post[2], "ro")
 	}
 	if bestPath == "" {
 		return nil
 	}
 	findings := make([]Finding, 0, 2)
-	if hasOption(bestOptions, "ro") {
+	if bestReadOnly {
 		findings = append(findings, Finding{Severity: "critical", Kind: "read-only-mount", Message: fmt.Sprintf("%s is mounted read-only (%s)", bestPath, bestType)})
 	}
 	switch bestType {
