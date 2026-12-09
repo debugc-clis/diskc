@@ -164,6 +164,11 @@ exact ro option. The check uses the longest matching mount path in
 /proc/self/mountinfo. The errors=remount-ro option alone is not a current
 read-only state.
 .PP
+Mount diagnostics use the resolved root recorded in scan_scope.root, so a
+symbolic link to another mount is checked against its target. The filesystem
+summary keeps the requested path. This also applies to overlay and
+copy-on-write mount findings.
+.PP
 A read-only mount can still have available space; review system diagnostics
 alongside the capacity summary. JSON includes severity: "critical" and
 kind: "read-only-mount" in diagnostics. Verify the mount state in the affected

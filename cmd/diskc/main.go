@@ -159,7 +159,6 @@ func defaultScanConfig(mode runMode) scanConfig {
 }
 
 type scannedTarget struct {
-	root        string
 	filesystem  disk.Filesystem
 	files       []disk.File
 	directories []disk.Directory
@@ -217,6 +216,10 @@ var attributeWriters = proc.AttributeWriters
 var inspectDeletedFiles = proc.DeletedFiles
 
 func refresh(writer, stderr io.Writer, roots []string, config scanConfig) error {
+	return refreshWithFilesystemFindings(writer, stderr, roots, config, health.FilesystemFindings)
+}
+
+func refreshWithFilesystemFindings(writer, stderr io.Writer, roots []string, config scanConfig, filesystemFindings func(string, uint64, health.Snapshot, float64) []health.Finding) error {
 	if config.all {
 		mounts, err := mount.All()
 		if err != nil {
@@ -245,7 +248,7 @@ func refresh(writer, stderr io.Writer, roots []string, config scanConfig) error 
 		if config.all {
 			seenDevices[filesystem.Device] = struct{}{}
 		}
-		targets = append(targets, scannedTarget{root: root, filesystem: filesystem, files: files, directories: directories, scope: scope, warnings: warnings})
+		targets = append(targets, scannedTarget{filesystem: filesystem, files: files, directories: directories, scope: scope, warnings: warnings})
 	}
 	if len(targets) == 0 {
 		return fmt.Errorf("no filesystems could be inspected")
@@ -281,7 +284,9 @@ func refresh(writer, stderr io.Writer, roots []string, config scanConfig) error 
 			candidates = append(candidates, largest...)
 			candidates = append(candidates, growing...)
 		}
-		findings := health.FilesystemFindings(target.root, target.filesystem.Device, target.health, config.sample.Seconds())
+		// Use the root recorded by this scan; resolving the requested alias again
+		// could select another mount if it has since been retargeted.
+		findings := filesystemFindings(target.scope.Root, target.filesystem.Device, target.health, config.sample.Seconds())
 		if index == 0 {
 			findings = append(findings, hostFindings...)
 		}
