@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -125,33 +126,60 @@ func counterDelta(before, after uint64) (uint64, bool) {
 }
 
 func mountFindings(root string) []Finding {
-	file, err := os.Open("/proc/self/mountinfo")
-	if err != nil {
+	return mountFindingsForOS(root, runtime.GOOS, func(path string) (io.ReadCloser, error) {
+		return os.Open(path)
+	})
+}
+
+const mountInfoPath = "/proc/self/mountinfo"
+
+func mountFindingsForOS(root, goos string, open func(string) (io.ReadCloser, error)) []Finding {
+	if goos != "linux" {
 		return nil
+	}
+	file, err := open(mountInfoPath)
+	if err != nil {
+		return mountInspectionFinding(root, "unavailable", err.Error())
 	}
 	defer file.Close()
 	return mountFindingsFrom(file, root)
 }
 
+func mountInspectionFinding(root, visibility, reason string) []Finding {
+	return []Finding{{
+		Severity: "warning",
+		Kind:     "mount-inspection",
+		Message:  fmt.Sprintf("Mount diagnostics %s for %s: %s: %s; read-only, overlay, and copy-on-write mount state is unconfirmed. Verify mountinfo access and the mount state in the affected service's mount namespace", visibility, root, mountInfoPath, reason),
+	}}
+}
+
 func mountFindingsFrom(reader io.Reader, root string) []Finding {
-	root, err := filepath.Abs(root)
+	resolvedRoot, err := filepath.Abs(root)
 	if err != nil {
-		return nil
+		return mountInspectionFinding(root, "unavailable", "resolve root: "+err.Error())
 	}
+	root = resolvedRoot
 	bestPath := ""
 	bestReadOnly := false
 	bestType := ""
+	valid, malformed, firstMalformedLine, line := 0, 0, 0, 0
 	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
+		line++
 		parts := strings.SplitN(scanner.Text(), " - ", 2)
-		if len(parts) != 2 {
+		var pre, post []string
+		if len(parts) == 2 {
+			pre = strings.Fields(parts[0])
+			post = strings.Fields(parts[1])
+		}
+		if len(pre) < 6 || len(post) < 1 || !filepath.IsAbs(unescape(pre[4])) {
+			malformed++
+			if firstMalformedLine == 0 {
+				firstMalformedLine = line
+			}
 			continue
 		}
-		pre := strings.Fields(parts[0])
-		post := strings.Fields(parts[1])
-		if len(pre) < 6 || len(post) < 1 {
-			continue
-		}
+		valid++
 		path := unescape(pre[4])
 		if !pathContains(path, root) {
 			continue
@@ -164,8 +192,24 @@ func mountFindingsFrom(reader io.Reader, root string) []Finding {
 		// filesystem remounted read-only can retain rw in its mount options.
 		bestReadOnly = hasOption(pre[5], "ro") || len(post) > 2 && hasOption(post[2], "ro")
 	}
+	var reasons []string
+	if malformed > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d malformed mountinfo record(s), first at line %d", malformed, firstMalformedLine))
+	}
+	if err := scanner.Err(); err != nil {
+		reasons = append(reasons, "read mountinfo: "+err.Error())
+	}
+	if len(reasons) > 0 {
+		visibility := "unavailable"
+		if valid > 0 {
+			visibility = "partial"
+		}
+		// An unread or malformed record could describe a deeper mount. Do not
+		// present a prefix's concrete mount state as the selected root's state.
+		return mountInspectionFinding(root, visibility, strings.Join(reasons, "; "))
+	}
 	if bestPath == "" {
-		return nil
+		return mountInspectionFinding(root, "unavailable", "no matching mountinfo entry")
 	}
 	findings := make([]Finding, 0, 2)
 	if bestReadOnly {
