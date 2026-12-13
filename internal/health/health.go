@@ -163,6 +163,8 @@ func mountFindingsFrom(reader io.Reader, root string) []Finding {
 	bestReadOnly := false
 	bestType := ""
 	valid, malformed, firstMalformedLine, line := 0, 0, 0, 0
+	matchingPaths := make(map[string]int)
+	stackedPaths, firstStackedPath := 0, ""
 	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
 		line++
@@ -184,6 +186,16 @@ func mountFindingsFrom(reader io.Reader, root string) []Finding {
 		if !pathContains(path, root) {
 			continue
 		}
+		// A stack at any ancestor can hide even a deeper matching mount.
+		// Record ambiguity before longest-prefix selection, without guessing
+		// visibility from mount IDs or the order of mountinfo records.
+		matchingPaths[path]++
+		if matchingPaths[path] == 2 {
+			stackedPaths++
+			if firstStackedPath == "" || path < firstStackedPath {
+				firstStackedPath = path
+			}
+		}
 		if len(path) <= len(bestPath) {
 			continue
 		}
@@ -199,13 +211,16 @@ func mountFindingsFrom(reader io.Reader, root string) []Finding {
 	if err := scanner.Err(); err != nil {
 		reasons = append(reasons, "read mountinfo: "+err.Error())
 	}
+	if stackedPaths > 0 {
+		reasons = append(reasons, fmt.Sprintf("stacked mounts at %d matching mount path(s), first path %s; mount selection is ambiguous", stackedPaths, firstStackedPath))
+	}
 	if len(reasons) > 0 {
 		visibility := "unavailable"
 		if valid > 0 {
 			visibility = "partial"
 		}
-		// An unread or malformed record could describe a deeper mount. Do not
-		// present a prefix's concrete mount state as the selected root's state.
+		// Unread or malformed records and stacked mounts can change which
+		// mount is visible. Do not claim a concrete mount state in that case.
 		return mountInspectionFinding(root, visibility, strings.Join(reasons, "; "))
 	}
 	if bestPath == "" {

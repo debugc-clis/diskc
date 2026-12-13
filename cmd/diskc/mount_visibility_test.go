@@ -29,11 +29,15 @@ func TestRefreshMountInspectionFailureKeepsScanEvidence(t *testing.T) {
 	attributeWriters = func([]disk.File) []string { return nil }
 	inspectDeletedFiles = func() ([]proc.DeletedFile, []string) { return nil, nil }
 	for _, mode := range []runMode{standardMode, lightMode} {
-		for _, state := range []string{"unavailable", "partial"} {
-			t.Run(string(mode)+"/"+state, func(t *testing.T) {
+		for _, scenario := range []struct{ name, state, reason string }{
+			{"unavailable", "unavailable", "read failed"},
+			{"partial", "partial", "read failed"},
+			{"stacked mounts", "partial", "stacked mounts at matching paths; mount selection is ambiguous"},
+		} {
+			t.Run(string(mode)+"/"+scenario.name, func(t *testing.T) {
 				finding := health.Finding{
 					Severity: "warning", Kind: "mount-inspection",
-					Message: "Mount diagnostics " + state + " for " + root + ": /proc/self/mountinfo: read failed\n\x1b[31m; verify mountinfo access and the affected service's mount namespace",
+					Message: "Mount diagnostics " + scenario.state + " for " + root + ": /proc/self/mountinfo: " + scenario.reason + "\n\x1b[31m; verify mountinfo access and the affected service's mount namespace",
 				}
 				calls := 0
 				inspect := func(path string, _ uint64, _ health.Snapshot, _ float64) []health.Finding {

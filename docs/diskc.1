@@ -187,6 +187,17 @@ access and the mount state in the affected service's mount namespace.
 macOS skips this Linux check. These are visibility warnings, not evidence of a
 faulty mount; a successful check still describes diskc's own mount namespace and
 does not establish another service's mount state.
+.PP
+Repeated mount paths at the scan root or any ancestor also produce a partial
+mount-inspection warning for stacked mounts. A mount can hide another mount
+at the same path and its child mounts, so the longest matching path alone
+cannot establish which mount is visible. diskc withholds read-only, overlay,
+and copy-on-write findings for that root rather than choosing by record order
+or mount ID. The warning reports the number of affected matching paths and
+the first path in lexical order; unrelated stacks do not affect the check.
+Capacity and file evidence continue. Inspect the mount topology in the
+affected service's mount namespace before interpreting mount state; diskc
+does not currently resolve stacked-mount visibility.
 .SH SCAN SCOPE
 Every successful normal, light, database, Docker, and macOS system scan reports
 the resolved root, selected maximum directory depth, unique regular files
