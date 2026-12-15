@@ -129,6 +129,10 @@ REMOTE    /backup  host:/backup    nfs4/remote  -         -         -         - 
 
 Remote and unknown filesystem types are listed but not probed, which avoids blocking on a stale NFS, CIFS, or similar mount. `diskc --all` also excludes remote mounts. Inspecting an explicit path such as `diskc /backup` remains an intentional opt-in and can block if that mount is stale.
 
+On Linux, repeated decoded mount paths in `/proc/self/mountinfo` can make automatic mount selection ambiguous. If such a path is a listed candidate or an ancestor of one, `diskc list`, `diskc --all`, and `diskc light --all` stop with a runtime error before probing capacity or scanning any paths, including explicit paths supplied with `--all`. This prevents a hidden local record from authorizing a probe of an overmount at the same path or a hidden child mount. Detection includes pseudo and memory records before filtering them; stacks affecting only excluded mounts do not stop the inventory.
+
+The error reports the number of affected stacked paths and the first in lexical order. Text and `--json` invocations return exit status 1 with an escaped diagnostic on stderr and no inventory or scan report on stdout. Verify the topology in the affected service's mount namespace, then inspect a verified explicit path without `--all` if needed. This check does not resolve full mount topology or guarantee that a mount remains responsive; hidden mounts without repeated paths and changes after discovery remain limitations. macOS mount inventory is unchanged.
+
 APFS rows that expose the same shared container capacity are marked `shared`; do not add those capacities together.
 
 ## Light mode

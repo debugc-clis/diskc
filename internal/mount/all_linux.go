@@ -3,12 +3,9 @@
 package mount
 
 import (
-	"bufio"
 	"fmt"
-	"io"
 	"os"
 	"sort"
-	"strings"
 )
 
 func All() ([]string, error) {
@@ -48,46 +45,4 @@ func readLinuxMounts() ([]Info, error) {
 	}
 	defer file.Close()
 	return parseLinuxMounts(file)
-}
-
-func parseLinuxMounts(reader io.Reader) ([]Info, error) {
-	seen := make(map[string]bool)
-	mounts := make([]Info, 0)
-	scanner := bufio.NewScanner(reader)
-	for scanner.Scan() {
-		fields := strings.SplitN(scanner.Text(), " - ", 2)
-		if len(fields) != 2 {
-			continue
-		}
-		pre := strings.Fields(fields[0])
-		post := strings.Fields(fields[1])
-		if len(pre) < 6 || len(post) < 2 {
-			continue
-		}
-		kind := Classify(post[0])
-		if kind == KindPseudo || kind == KindMemory {
-			continue
-		}
-		path := unescape(pre[4])
-		if path == "" || seen[path] {
-			continue
-		}
-		seen[path] = true
-		readOnly := hasOption(pre[5], "ro")
-		if len(post) > 2 {
-			readOnly = readOnly || hasOption(post[2], "ro")
-		}
-		mounts = append(mounts, Info{
-			Source:   unescape(post[1]),
-			Path:     path,
-			Type:     post[0],
-			Kind:     kind,
-			ReadOnly: readOnly,
-			identity: pre[2],
-		})
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-	return mounts, nil
 }

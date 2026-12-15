@@ -214,6 +214,7 @@ func writerIsTerminal(writer io.Writer) bool {
 
 var attributeWriters = proc.AttributeWriters
 var inspectDeletedFiles = proc.DeletedFiles
+var discoverMounts = mount.All
 
 func refresh(writer, stderr io.Writer, roots []string, config scanConfig) error {
 	return refreshWithFilesystemFindings(writer, stderr, roots, config, health.FilesystemFindings)
@@ -221,7 +222,7 @@ func refresh(writer, stderr io.Writer, roots []string, config scanConfig) error 
 
 func refreshWithFilesystemFindings(writer, stderr io.Writer, roots []string, config scanConfig, filesystemFindings func(string, uint64, health.Snapshot, float64) []health.Finding) error {
 	if config.all {
-		mounts, err := mount.All()
+		mounts, err := discoverMounts()
 		if err != nil {
 			return err
 		}
