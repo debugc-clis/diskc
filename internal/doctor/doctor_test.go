@@ -37,6 +37,11 @@ func TestUsageChecksWarnOnPressureAndInodes(t *testing.T) {
 }
 
 func TestRunAcceptsPathBeforeJSONFlag(t *testing.T) {
+	oldList := listMounts
+	t.Cleanup(func() { listMounts = oldList })
+	listMounts = func() ([]mount.Info, error) {
+		return []mount.Info{{Path: "/", Kind: mount.KindLocal}}, nil
+	}
 	var output bytes.Buffer
 	if err := Run([]string{t.TempDir(), "--json"}, &output); err != nil {
 		t.Fatal(err)
@@ -51,6 +56,11 @@ func TestRunAcceptsPathBeforeJSONFlag(t *testing.T) {
 }
 
 func TestRunReportsMissingPath(t *testing.T) {
+	oldList := listMounts
+	t.Cleanup(func() { listMounts = oldList })
+	listMounts = func() ([]mount.Info, error) {
+		return []mount.Info{{Path: "/", Kind: mount.KindLocal}}, nil
+	}
 	missing := filepath.Join(t.TempDir(), "missing")
 	var output bytes.Buffer
 	if err := Run([]string{missing}, &output); err != nil {
