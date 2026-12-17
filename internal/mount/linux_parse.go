@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -12,21 +13,26 @@ import (
 func parseLinuxMounts(reader io.Reader) ([]Info, error) {
 	pathCounts := make(map[string]int)
 	mounts := make([]Info, 0)
+	line, malformed, firstMalformed := 0, 0, 0
 	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
+		line++
 		fields := strings.SplitN(scanner.Text(), " - ", 2)
-		if len(fields) != 2 {
-			continue
+		var pre, post []string
+		if len(fields) == 2 {
+			// Kernel mountinfo separates fields with ASCII spaces. Other
+			// whitespace (for example a vertical tab in a filename) is data.
+			pre = strings.FieldsFunc(fields[0], func(r rune) bool { return r == ' ' })
+			post = strings.FieldsFunc(fields[1], func(r rune) bool { return r == ' ' })
 		}
-		pre := strings.Fields(fields[0])
-		post := strings.Fields(fields[1])
-		if len(pre) < 6 || len(post) < 2 {
+		if !validLinuxMountFields(pre, post) {
+			malformed++
+			if firstMalformed == 0 {
+				firstMalformed = line
+			}
 			continue
 		}
 		mountPath := unescape(pre[4])
-		if mountPath == "" {
-			continue
-		}
 		// Even excluded pseudo and memory mounts can hide a reportable mount
 		// at the same path or below it. Count them before filtering.
 		pathCounts[mountPath]++
@@ -34,10 +40,7 @@ func parseLinuxMounts(reader io.Reader) ([]Info, error) {
 		if kind == KindPseudo || kind == KindMemory {
 			continue
 		}
-		readOnly := hasOption(pre[5], "ro")
-		if len(post) > 2 {
-			readOnly = readOnly || hasOption(post[2], "ro")
-		}
+		readOnly := hasOption(pre[5], "ro") || hasOption(post[2], "ro")
 		mounts = append(mounts, Info{
 			Source:   unescape(post[1]),
 			Path:     mountPath,
@@ -49,6 +52,13 @@ func parseLinuxMounts(reader io.Reader) ([]Info, error) {
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, err
+	}
+
+	if malformed > 0 {
+		return nil, fmt.Errorf("read /proc/self/mountinfo: %d malformed mount record(s) (first at line %d); automatic mount selection stopped; verify mountinfo access and format in the affected service's mount namespace, then inspect a verified explicit path without --all", malformed, firstMalformed)
+	}
+	if line == 0 {
+		return nil, fmt.Errorf("read /proc/self/mountinfo: empty mount inventory; automatic mount selection stopped; verify mountinfo access in the affected service's mount namespace, then inspect a verified explicit path without --all")
 	}
 
 	// Mountinfo order and mount IDs do not establish visibility. A stacked
@@ -81,4 +91,53 @@ func parseLinuxMounts(reader io.Reader) ([]Info, error) {
 		return nil, fmt.Errorf("read /proc/self/mountinfo: ambiguous stacked mount visibility at %d mount path(s) (first: %s); automatic mount selection stopped; verify mount topology in the affected service's mount namespace, then inspect a verified explicit path without --all", len(stacked), firstPath)
 	}
 	return mounts, nil
+}
+
+// Validate only the required record shape. Optional tags are extensible and a
+// parent outside the process root legitimately has no corresponding record.
+func validLinuxMountFields(pre, post []string) bool {
+	if len(pre) < 6 || len(post) != 3 || !linuxMountNumber(pre[0]) || !linuxMountNumber(pre[1]) {
+		return false
+	}
+	device := strings.Split(pre[2], ":")
+	if len(device) != 2 || !linuxMountNumber(device[0]) || !linuxMountNumber(device[1]) {
+		return false
+	}
+	return validLinuxMountPath(pre[3]) && validLinuxMountPath(pre[4])
+}
+
+func linuxMountNumber(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, digit := range value {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	_, err := strconv.ParseUint(value, 10, 64)
+	return err == nil
+}
+
+func validLinuxMountPath(value string) bool {
+	if !strings.HasPrefix(value, "/") || strings.IndexByte(value, 0) >= 0 {
+		return false
+	}
+	// These four escapes are emitted by mountinfo for spaces, tabs, newlines
+	// and backslashes. Decode in one pass so a literal \134040 remains literal.
+	for index := 0; index < len(value); index++ {
+		if value[index] != '\\' {
+			continue
+		}
+		if index+3 >= len(value) {
+			return false
+		}
+		switch value[index+1 : index+4] {
+		case "040", "011", "012", "134":
+			index += 3
+		default:
+			return false
+		}
+	}
+	return true
 }

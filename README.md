@@ -133,6 +133,8 @@ On Linux, repeated decoded mount paths in `/proc/self/mountinfo` can make automa
 
 The error reports the number of affected stacked paths and the first in lexical order. Text and `--json` invocations return exit status 1 with an escaped diagnostic on stderr and no inventory or scan report on stdout. Verify the topology in the affected service's mount namespace, then inspect a verified explicit path without `--all` if needed. This check does not resolve full mount topology or guarantee that a mount remains responsive; hidden mounts without repeated paths and changes after discovery remain limitations. macOS mount inventory is unchanged.
 
+Linux automatic inventory also stops if `/proc/self/mountinfo` is empty or contains a malformed record, including a record for an otherwise excluded filesystem. Skipping such a record could hide an overmount or change device selection. Required fields, numeric identifiers, and absolute root and mount paths must be usable; unknown optional fields are accepted. The error gives the malformed-record count and first line number without echoing corrupt input. No partial inventory is returned, and the same exit-status/stderr behavior applies. Verify mountinfo access and format in the affected service's mount namespace before retrying; a verified explicit path without `--all` remains available. A valid inventory containing only excluded filesystems can still be empty.
+
 APFS rows that expose the same shared container capacity are marked `shared`; do not add those capacities together.
 
 ## Light mode

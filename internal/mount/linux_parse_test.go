@@ -171,10 +171,7 @@ func TestParseLinuxInventoryReadErrorsReturnNoPartialMounts(t *testing.T) {
 	}
 }
 
-func TestParseLinuxInventoryMalformedRecordsKeepExistingBehavior(t *testing.T) {
+func TestParseLinuxInventoryMalformedRecordsStopSelection(t *testing.T) {
 	input := "not a mountinfo record\n1 2 3 - ext4 source rw\n" + linuxMountRecord(1, "/", "ext4")
-	mounts, err := parseLinuxMounts(strings.NewReader(input))
-	if err != nil || len(mounts) != 1 || mounts[0].Path != "/" {
-		t.Fatalf("malformed record behavior changed: mounts=%+v err=%v", mounts, err)
-	}
+	requireMalformedInventoryError(t, input, 2, 1)
 }

@@ -69,6 +69,17 @@ verified explicit path without --all if needed. Full topology is not resolved;
 hidden mounts without repeated paths and changes after discovery remain
 limitations. Explicit paths can still block on stale mounts. macOS inventory
 is unchanged.
+.PP
+Linux automatic inventory also stops if /proc/self/mountinfo is empty or
+contains a malformed record, including an otherwise excluded filesystem.
+Skipping a record could hide an overmount or change device selection.
+Required fields, numeric identifiers, and absolute root and mount paths must
+be usable; unknown optional fields are accepted. The error gives the
+malformed-record count and first line number without echoing corrupt input.
+No partial inventory is returned; the same exit-status/stderr behavior applies.
+Verify mountinfo access and format in the affected service's mount namespace
+before retrying, or inspect a verified explicit path without --all.
+A valid inventory containing only excluded filesystems can still be empty.
 .TP
 .B db
 Discover common PostgreSQL, MySQL/MariaDB, Redis, ClickHouse, and MongoDB paths
