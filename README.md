@@ -245,6 +245,8 @@ diskc doc --json
 
 `diskc doc` is a quick health check similar to `brew doctor`. It shows the build and all built-in scan defaults, then checks mount discovery, access to the selected filesystem, capacity and inode pressure, and Linux `/proc` availability. The default target is `/`; pass a path to diagnose another filesystem. It does not walk files or wait for growth samples. Issues are findings in the report, while usage and runtime failures keep the normal exit codes. `diskc` has no configuration file; per-run flags override the defaults shown here.
 
+If mount discovery fails, `doc` skips the target's filesystem usage query because it cannot establish whether the path is on a remote mount that could be stale. Text and JSON include `mount inventory` and `filesystem access` warnings with the discovery error and verification advice. Capacity and inode usage remain unmeasured: JSON omits `mount` and `filesystem`, and neither format includes capacity or inode findings. Build information, defaults, and the independent process-inspection check remain available; these warnings are report findings and do not change the successful report exit status. Verify mount inventory access and topology in the affected service's mount namespace, and confirm the target is responsive before retrying `diskc doc`. Known remote mounts also skip the usage query. Successful discovery does not guarantee responsiveness, and an explicitly selected path can still block if the inventory succeeds.
+
 Example:
 
 ```text

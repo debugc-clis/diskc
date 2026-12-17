@@ -94,6 +94,19 @@ Show diskc's built-in defaults, build information, mount discovery, filesystem
 access, capacity and inode pressure, and process inspection capability. The
 default path is /; use an explicit path to check another filesystem. No file
 tree is scanned. --json emits a machine-readable report.
+.PP
+If mount discovery fails, doc skips the target's filesystem usage query because
+the target could be on a stale remote mount. Text and JSON include mount
+inventory and filesystem access warnings with the discovery error and
+verification advice.
+Capacity and inode usage remain unmeasured: JSON omits mount and filesystem,
+and neither format includes capacity or inode findings. Build information,
+defaults, and the independent process-inspection check remain available.
+These warnings are report findings; the report still exits successfully.
+Verify mount inventory access and topology in the affected service's mount
+namespace and confirm the target is responsive before retrying diskc doc.
+Known remote mounts also skip the usage query. Successful discovery does not
+guarantee responsiveness; explicit paths can still block if inventory succeeds.
 .TP
 .B mac system
 Inspect common macOS system and user storage roots and provide conservative

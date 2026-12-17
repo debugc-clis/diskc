@@ -125,7 +125,7 @@ func Collect(path string) Report {
 	}
 	mounts, mountErr := listMounts()
 	if mountErr != nil {
-		report.Checks = append(report.Checks, Check{Status: "WARNING", Name: "mount inventory", Detail: mountErr.Error(), Advice: "diskc list and --all may be incomplete"})
+		report.Checks = append(report.Checks, Check{Status: "WARNING", Name: "mount inventory", Detail: mountErr.Error(), Advice: "mount inventory is unavailable; verify its source access and format in the affected service's mount namespace"})
 	} else {
 		report.Checks = append(report.Checks, Check{Status: "OK", Name: "mount inventory", Detail: fmt.Sprintf("%d mounted filesystems discovered", len(mounts))})
 		if selected := matchingMount(absolute, mounts); selected != nil {
@@ -138,7 +138,9 @@ func Collect(path string) Report {
 			}
 		}
 	}
-	if report.Mount == nil || report.Mount.Kind != mount.KindRemote {
+	if mountErr != nil {
+		report.Checks = append(report.Checks, Check{Status: "WARNING", Name: "filesystem access", Detail: "filesystem usage was not probed because the target mount kind could not be established; capacity and inode usage are unmeasured", Advice: "verify mount inventory and the target mount's responsiveness before retrying diskc doc"})
+	} else if report.Mount == nil || report.Mount.Kind != mount.KindRemote {
 		usage, usageErr := filesystemUsage(absolute)
 		if usageErr != nil {
 			report.Checks = append(report.Checks, Check{Status: "WARNING", Name: "filesystem access", Detail: usageErr.Error(), Advice: "check the path and the current user's permissions"})
